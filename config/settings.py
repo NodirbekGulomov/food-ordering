@@ -181,10 +181,15 @@ CORS_URLS_REGEX = r'^/api/.*$'
 # Console: human-readable text. logs/app.log: one JSON object per line (UTC),
 # rotated at 10 MB with 10 backups. ConcurrentRotatingFileHandler is safe when
 # several processes (e.g. gunicorn workers) write to the same file.
+#
+# LOG_LEVEL is set on the handlers, not only on the root logger: records that
+# propagate from other loggers (e.g. django.request) skip the root logger's
+# level, but every record passes through a handler.
 
 LOG_DIR = BASE_DIR / 'logs'
 LOG_DIR.mkdir(exist_ok=True)
-LOG_LEVEL = env('LOG_LEVEL', default='INFO')
+# logging accepts only upper-case level names.
+LOG_LEVEL = env('LOG_LEVEL', default='INFO').upper()
 
 LOGGING = {
     'version': 1,
@@ -202,6 +207,7 @@ LOGGING = {
         'console': {
             'class': 'logging.StreamHandler',
             'formatter': 'text',
+            'level': LOG_LEVEL,
         },
         'file': {
             'class': 'concurrent_log_handler.ConcurrentRotatingFileHandler',
@@ -210,6 +216,7 @@ LOGGING = {
             'backupCount': 10,
             'encoding': 'utf-8',
             'formatter': 'json',
+            'level': LOG_LEVEL,
         },
     },
     'root': {
@@ -218,7 +225,8 @@ LOGGING = {
     },
     'loggers': {
         # Drop Django's own console handler so its messages are not printed twice;
-        # they still reach the root handlers above.
+        # they still reach the root handlers above. INFO keeps LOG_LEVEL=DEBUG
+        # from turning on SQL logging (django.db.backends).
         'django': {
             'handlers': [],
             'level': 'INFO',
