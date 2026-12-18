@@ -9,9 +9,15 @@ Secrets are written straight to .env and are never printed. A new database
 password is copied to the clipboard (Windows), to be pasted when PostgreSQL asks
 for it: `createuser --pwprompt` on the first run, `\\password food_user` in psql
 after a rotation. The script prints the exact commands.
+
+On Linux and macOS .env is made readable by its owner only (mode 600). Windows
+ignores file modes: .env gets the folder's permissions, and on a drive such as
+D:\\ every local user can read it. Keep the project under your user profile, or
+restrict .env with icacls.
 """
 
 import argparse
+import os
 import secrets
 import subprocess
 import sys
@@ -130,6 +136,9 @@ def main() -> None:
         lines = ROTATORS[name](lines)
 
     ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # Owner-only on Linux/macOS. On Windows only the read-only flag can change,
+    # and 0o600 keeps the file writable.
+    os.chmod(ENV_FILE, 0o600)
     print("Updated in .env:", ", ".join(names))
     if "db-password" in names:
         print(db_setup_steps(lines, first_run=not args.rotate))

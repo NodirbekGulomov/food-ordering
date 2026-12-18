@@ -4,6 +4,9 @@ Every test works in a temporary folder with a fake clipboard: the real .env and
 the user's clipboard are never touched.
 """
 
+import stat
+import sys
+
 import pytest
 
 from scripts import init_env
@@ -45,3 +48,19 @@ def test_password_rotation_shows_how_to_change_it(env_file, monkeypatch, capsys)
     out = capsys.readouterr().out
     assert '\\password food_user' in out
     assert 'createuser' not in out
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='file modes are POSIX-only; Windows uses ACLs')
+def test_env_file_is_readable_by_owner_only(env_file, monkeypatch):
+    run_script(monkeypatch)
+
+    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+
+
+def test_env_file_stays_writable_for_rotation(env_file, monkeypatch):
+    # A stricter mode such as 0o400 would make the file read-only, also on Windows.
+    run_script(monkeypatch)
+
+    run_script(monkeypatch, '--rotate', 'secret-key')
+
+    assert env_file.exists()
