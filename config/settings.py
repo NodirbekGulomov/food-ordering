@@ -49,9 +49,12 @@ INSTALLED_APPS = [
     # Third-party
     'rest_framework',
     'drf_spectacular',
+    'corsheaders',
 ]
 
 MIDDLEWARE = [
+    # Must run before any middleware that can return a response (e.g. CommonMiddleware).
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -161,3 +164,12 @@ SPECTACULAR_SETTINGS = {
     'VERSION': '0.1.0',
     'SERVE_INCLUDE_SCHEMA': False,
 }
+
+
+# CORS (django-cors-headers)
+# https://github.com/adamchainz/django-cors-headers
+
+# Browser origins allowed to call the API; empty means none.
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
+# Only the API needs CORS; admin and other pages stay same-origin.
+CORS_URLS_REGEX = r'^/api/.*$'
