@@ -7,6 +7,7 @@ the user's clipboard are never touched.
 import stat
 import sys
 
+import environ
 import pytest
 
 from scripts import init_env
@@ -64,3 +65,24 @@ def test_env_file_stays_writable_for_rotation(env_file, monkeypatch):
     run_script(monkeypatch, '--rotate', 'secret-key')
 
     assert env_file.exists()
+
+
+@pytest.mark.parametrize(
+    ('url', 'expected'),
+    [
+        ('postgres://USER:PASSWORD@localhost:5432/food_ordering', 'postgres://food_user:pw@localhost:5432/food_ordering'),
+        ('postgres://USER:PASSWORD@[::1]:5432/food_ordering', 'postgres://food_user:pw@[::1]:5432/food_ordering'),
+        ('postgres://USER:PASSWORD@localhost/food_ordering', 'postgres://food_user:pw@localhost/food_ordering'),
+        ('postgres:///food_ordering', 'postgres://food_user:pw@localhost/food_ordering'),
+    ],
+)
+def test_db_credentials_keep_host_and_port(url, expected):
+    assert init_env.with_db_credentials(url, 'food_user', 'pw') == expected
+
+
+def test_ipv6_database_url_stays_readable_by_settings():
+    url = init_env.with_db_credentials('postgres://USER:PASSWORD@[::1]:5432/food_ordering', 'food_user', 'pw')
+
+    config = environ.Env.db_url_config(url)
+
+    assert (config['HOST'], config['PORT']) == ('::1', 5432)

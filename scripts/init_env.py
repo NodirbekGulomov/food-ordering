@@ -56,12 +56,13 @@ def set_env_value(lines: list[str], key: str, value: str) -> list[str]:
 
 
 def with_db_credentials(url: str, user: str, password: str) -> str:
-    """Put user and password into a database URL, keeping scheme, host, port and name."""
+    """Put user and password into a database URL, keeping scheme, host, port and name.
+
+    The host part is kept as written, so IPv6 brackets ([::1]) and the port survive.
+    """
     parts = urlsplit(url)
-    netloc = f"{user}:{password}@{parts.hostname or 'localhost'}"
-    if parts.port:
-        netloc += f":{parts.port}"
-    return urlunsplit(parts._replace(netloc=netloc))
+    host = parts.netloc.rpartition("@")[2] or "localhost"
+    return urlunsplit(parts._replace(netloc=f"{user}:{password}@{host}"))
 
 
 def copy_to_clipboard(text: str) -> bool:
