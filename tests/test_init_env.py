@@ -6,13 +6,16 @@ the user's clipboard are never touched.
 
 import stat
 import sys
+from pathlib import Path
 
 import environ
 import pytest
 
 from scripts import init_env
 
-EXAMPLE = 'SECRET_KEY=\nDEBUG=True\nDATABASE_URL=postgres://USER:PASSWORD@localhost:5432/food_ordering\n'
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+EXAMPLE ='SECRET_KEY=\nDEBUG=True\nDATABASE_URL=postgres://USER:PASSWORD@localhost:5432/food_ordering\n'
 
 
 @pytest.fixture
@@ -38,6 +41,20 @@ def test_first_run_shows_how_to_create_role_and_database(env_file, monkeypatch, 
     assert 'createuser -U postgres --createdb --pwprompt food_user' in out
     assert 'createdb -U postgres --owner food_user food_ordering' in out
     assert '\\password' not in out
+
+
+def test_env_example_ships_no_secret_key():
+    # Copied as-is, a placeholder key would work and is public in this repo.
+    lines = (BASE_DIR / '.env.example').read_text(encoding='utf-8').splitlines()
+
+    assert init_env.get_env_value(lines, 'SECRET_KEY') == ''
+
+
+def test_first_run_fills_in_secret_key(env_file, monkeypatch):
+    run_script(monkeypatch)
+
+    lines = env_file.read_text(encoding='utf-8').splitlines()
+    assert len(init_env.get_env_value(lines, 'SECRET_KEY')) >= 50
 
 
 def test_password_rotation_shows_how_to_change_it(env_file, monkeypatch, capsys):
