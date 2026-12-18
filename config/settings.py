@@ -173,3 +173,56 @@ SPECTACULAR_SETTINGS = {
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 # Only the API needs CORS; admin and other pages stay same-origin.
 CORS_URLS_REGEX = r'^/api/.*$'
+
+
+# Logging
+# https://docs.djangoproject.com/en/6.1/topics/logging/
+#
+# Console: human-readable text. logs/app.log: one JSON object per line (UTC),
+# rotated at 10 MB with 10 backups. ConcurrentRotatingFileHandler is safe when
+# several processes (e.g. gunicorn workers) write to the same file.
+
+LOG_DIR = BASE_DIR / 'logs'
+LOG_DIR.mkdir(exist_ok=True)
+LOG_LEVEL = env('LOG_LEVEL', default='INFO')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'text': {
+            'format': '{asctime} {levelname} {name} {message}',
+            'style': '{',
+        },
+        'json': {
+            '()': 'config.log_formatters.JsonFormatter',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'text',
+        },
+        'file': {
+            'class': 'concurrent_log_handler.ConcurrentRotatingFileHandler',
+            'filename': LOG_DIR / 'app.log',
+            'maxBytes': 10 * 1024 * 1024,
+            'backupCount': 10,
+            'encoding': 'utf-8',
+            'formatter': 'json',
+        },
+    },
+    'root': {
+        'handlers': ['console', 'file'],
+        'level': LOG_LEVEL,
+    },
+    'loggers': {
+        # Drop Django's own console handler so its messages are not printed twice;
+        # they still reach the root handlers above.
+        'django': {
+            'handlers': [],
+            'level': 'INFO',
+            'propagate': True,
+        },
+    },
+}
