@@ -6,8 +6,9 @@ Usage:
     python scripts/init_env.py --rotate db-password     # replace the food_user password in DATABASE_URL
 
 Secrets are written straight to .env and are never printed. A new database
-password is copied to the clipboard (Windows) so it can be pasted into
-`\\password food_user` in psql.
+password is copied to the clipboard (Windows), to be pasted when PostgreSQL asks
+for it: `createuser --pwprompt` on the first run, `\\password food_user` in psql
+after a rotation. The script prints the exact commands.
 """
 
 import argparse
@@ -82,8 +83,19 @@ def rotate_db_password(lines: list[str]) -> list[str]:
         print("New database password copied to the clipboard.")
     else:
         print("Copy the new database password from DATABASE_URL in .env.")
-    print(f"Set it in PostgreSQL: psql -U postgres, then \\password {DB_USER} and paste it.")
     return lines
+
+
+def db_setup_steps(lines: list[str], first_run: bool) -> str:
+    """Return the PostgreSQL commands that put the new password into effect."""
+    if not first_run:
+        return f"Set it in PostgreSQL: psql -U postgres, then \\password {DB_USER} and paste it."
+    db_name = urlsplit(get_env_value(lines, "DATABASE_URL") or "").path.lstrip("/")
+    return (
+        "Create the database role and the database (paste the password when asked):\n"
+        f"    createuser -U postgres --createdb --pwprompt {DB_USER}\n"
+        f"    createdb -U postgres --owner {DB_USER} {db_name}"
+    )
 
 
 ROTATORS = {
@@ -119,6 +131,8 @@ def main() -> None:
 
     ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("Updated in .env:", ", ".join(names))
+    if "db-password" in names:
+        print(db_setup_steps(lines, first_run=not args.rotate))
 
 
 if __name__ == "__main__":
